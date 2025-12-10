@@ -1,0 +1,15 @@
+services:
+  # Nosso banco de dados MySQL
+  meu-mysql:
+    image: mysql:8.0
+    container_name: mysql_container
+    environment:
+      MYSQL_ROOT_PASSWORD: root  # Senha do root
+      MYSQL_DATABASE: projeto_db # Nome do banco que será criado
+    ports:
+      - "3307:3306" # Porta padrão do MySQL
+    volumes:
+      - dados_mysql:/var/lib/mysql # Garante que os dados não sumam se desligar o container
+
+volumes:
+  dados_mysql:
