@@ -4,16 +4,23 @@ import com.api_docker_crud.dto.PostRequestDTO;
 import com.api_docker_crud.dto.PostResponseDTO;
 import com.api_docker_crud.dto.PostUpdateDTO;
 import com.api_docker_crud.model.User;
+import com.api_docker_crud.service.CsvExportService;
 import com.api_docker_crud.service.PostService;
+import jakarta.annotation.Resource;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 
 @RestController // Diz que essa classe recebe requisições HTTP
@@ -22,6 +29,9 @@ public class PostController {
 
     @Autowired
     private PostService service;
+
+    @Autowired
+    private CsvExportService csvExportService;
 
 
     @GetMapping // GET /posts?page=0&size=10
@@ -75,6 +85,37 @@ public class PostController {
         PostResponseDTO updatedPost = service.update(id, postDetails, author);
 
         return ResponseEntity.ok(updatedPost);
+    }
+
+
+    @GetMapping("/export")
+    public ResponseEntity<InputStreamResource> exportPostsCsv(@AuthenticationPrincipal User author) {
+
+        // Nota: Crie um método findAllList no PostService que retorna List<PostResponseDTO>
+        List<PostResponseDTO> posts = service.findAll(Pageable.unpaged()).getContent();
+
+        // 1. Define Cabeçalhos específicos do Post
+        String[] headers = { "ID", "Título", "Conteúdo", "ID do Autor" };
+
+        // 2. Formata os dados no formato String[]
+        List<String[]> data = posts.stream()
+                .map(post -> new String[]{
+                        String.valueOf(post.id()),
+                        post.title(),
+                        post.content(),
+                        String.valueOf(author.getId()) // Adaptar conforme sua estrutura de DTO
+                })
+                .toList();
+
+        // 3. Usa o serviço genérico
+        InputStreamResource file = new InputStreamResource(csvExportService.exportToCsv(headers, data));
+
+        // 4. Retorna a resposta HTTP
+        String filename = "meus_posts.csv";
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + filename)
+                .contentType(MediaType.parseMediaType("application/csv"))
+                .body(file);
     }
 
 }
